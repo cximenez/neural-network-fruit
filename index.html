@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Neural network animation: apple vs strawberry</title>
+  <style>
+    :root {
+      --bg: #f6f3ed;
+      --paper: #fffdf8;
+      --ink: #172033;
+      --muted: #687386;
+      --line: #cfd6e2;
+      --line-active: #c47a3b;
+      --line-hot: #c47a3b;
+      --node: #eef3f9;
+      --node-stroke: #cbd5e1;
+      --node-active: #fff7d6;
+      --node-hot: #ffd8a8;
+      --apple: #dc2626;
+      --strawberry: #be123c;
+      --green: #15803d;
+      --blue: #2563eb;
+      --shadow: 0 22px 60px rgba(23, 32, 51, 0.16);
+      --radius: 28px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(245, 158, 11, .15), transparent 30%),
+        radial-gradient(circle at 85% 90%, rgba(37, 99, 235, .10), transparent 30%),
+        var(--bg);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .slide {
+      width: min(1500px, 96vw);
+      aspect-ratio: 16 / 9;
+      min-height: 650px;
+      background: linear-gradient(180deg, #fffefb 0%, var(--paper) 100%);
+      border: 1px solid rgba(203, 213, 225, .75);
+      border-radius: 32px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      position: relative;
+      padding: 34px 42px 30px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .eyebrow {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin: 0 0 7px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(34px, 3.15vw, 54px);
+      line-height: 1.02;
+      letter-spacing: -.055em;
+    }
+
+    .subtitle {
+      margin-top: 9px;
+      font-size: clamp(18px, 1.45vw, 25px);
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      max-width: 460px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 15px;
+      font-size: 15px;
+      font-weight: 850;
+      cursor: pointer;
+      color: #111827;
+      background: #eef2f7;
+      box-shadow: 0 5px 16px rgba(23, 32, 51, .10);
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+      white-space: nowrap;
+    }
+
+    button:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(23, 32, 51, .14); }
+    button:active { transform: translateY(0); }
+    button.apple { background: #fee2e2; }
+    button.strawberry { background: #ffe4ec; }
+    button.fullscreen { background: #e0ecff; }
+
+    .content {
+      position: absolute;
+      left: 42px;
+      right: 42px;
+      top: 138px;
+      bottom: 112px;
+      display: grid;
+      grid-template-columns: 270px 1fr 310px;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .panel {
+      border: 1px solid rgba(203, 213, 225, .85);
+      background: rgba(255, 255, 255, .76);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 28px rgba(23, 32, 51, .075);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -.02em;
+    }
+
+    .input-panel, .output-panel {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .input-panel h2, .output-panel h2 { margin-bottom: 14px; }
+
+    .fruit-box {
+      height: 168px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 1px solid #e5e7eb;
+      display: grid;
+      place-items: center;
+      margin-bottom: 15px;
+      position: relative;
+    }
+
+    .fruit-box::after {
+      content: "image";
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .fruit-svg {
+      width: 126px;
+      height: 126px;
+      filter: drop-shadow(0 10px 11px rgba(23, 32, 51, .18));
+      transform-origin: center;
+      transition: transform .35s ease;
+    }
+
+    .fruit-svg.pulse { animation: fruitPulse 700ms ease-in-out 0s 3 alternate; }
+
+    @keyframes fruitPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    .pixel-title {
+      visibility: hidden;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      margin: 2px 0 10px;
+    }
+
+    .pixel-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 10px;
+      height: 155px;
+      align-content: center;
+    }
+
+    .pixel {
+      aspect-ratio: 1;
+      border-radius: 5px;
+      background: #e5e7eb;
+      opacity: .45;
+      transform: scale(.92);
+      transition: background .32s ease, opacity .32s ease, transform .32s ease;
+    }
+
+    .pixel.on {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .network-panel {
+      padding: 16px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .network-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0 4px 0 8px;
+    }
+
+    .network-head .hint {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .network {
+      flex: 1;
+      min-height: 420px;
+      position: relative;
+      border-radius: 22px;
+      background:
+        linear-gradient(rgba(148, 163, 184, .10) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, .10) 1px, transparent 1px),
+        #fbfdff;
+      background-size: 28px 28px;
+      border: 1px solid #e5e7eb;
+      overflow: hidden;
+    }
+
+    #edgeSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      overflow: visible;
+    }
+
+    .edge {
+      stroke: var(--line);
+      stroke-width: 2.2;
+      opacity: .36;
+      vector-effect: non-scaling-stroke;
+      transition: stroke .3s ease, opacity .3s ease, stroke-width .3s ease;
+    }
+
+    .edge.active {
+      stroke: var(--line-active);
+      stroke-width: 4.5;
+      opacity: .92;
+      stroke-dasharray: 10 14;
+      animation: dashFlow 900ms linear infinite;
+    }
+
+    .edge.hot {
+      stroke: var(--line-hot);
+      stroke-width: 6.2;
+      opacity: .98;
+    }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -48; }
+    }
+
+    .node {
+      --score: 0;
+      position: absolute;
+      width: 76px;
+      height: 76px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      z-index: 2;
+      background: var(--node);
+      border: 3px solid var(--node-stroke);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 9px;
+      box-shadow: 0 7px 16px rgba(23, 32, 51, .10);
+      transition: background .35s ease, border-color .35s ease, transform .35s ease, box-shadow .35s ease, opacity .35s ease;
+    }
+
+    .node .label {
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1.03;
+      color: #334155;
+      letter-spacing: -.02em;
+    }
+
+    .node .score {
+      position: absolute;
+      bottom: -19px;
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: 44px;
+      height: 19px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #64748b;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      opacity: 0;
+      transition: opacity .25s ease;
+    }
+
+    .node.active {
+      background: var(--node-active);
+      border-color: #facc15;
+      transform: translate(-50%, -50%) scale(1.08);
+      opacity: 1;
+    }
+
+    .node.active .score { opacity: 1; }
+
+    .node:not([data-layer="outputs"]) .score { display: none; }
+
+    .node.hot {
+      background: var(--node-hot);
+      border-color: #fb923c;
+      transform: translate(-50%, -50%) scale(1.22);
+      box-shadow:
+        0 0 0 calc(4px + 13px * var(--score)) rgba(245, 158, 11, .15),
+        0 12px 30px rgba(245, 158, 11, .24);
+    }
+
+    .node.hot .label { color: #7c2d12; }
+    .node.hot .score { color: #7c2d12; background: #fff7ed; border-color: #fed7aa; }
+
+    .node.dim {
+      opacity: .42;
+      transform: translate(-50%, -50%) scale(.92);
+    }
+
+    .layer-name {
+      position: absolute;
+      z-index: 3;
+      top: 10px;
+      transform: translateX(-50%);
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: #64748b;
+      background: rgba(255, 255, 255, .76);
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 5px 9px;
+    }
+
+    .output-panel {
+      gap: 16px;
+    }
+
+    .decision-box {
+      flex: 1;
+      display: grid;
+      align-content: center;
+      gap: 22px;
+    }
+
+    .bar-row { width: 100%; }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: -.03em;
+    }
+
+    .bar-label span:last-child {
+      font-variant-numeric: tabular-nums;
+      color: #475569;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 32px;
+      border-radius: 999px;
+      background: #eef2f7;
+      overflow: hidden;
+      border: 1px solid #dbe3ee;
+    }
+
+    .bar {
+      width: 50%;
+      height: 100%;
+      border-radius: 999px;
+      transition: width 900ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .bar.apple { background: linear-gradient(90deg, #fca5a5, var(--apple)); }
+    .bar.strawberry { background: linear-gradient(90deg, #f9a8d4, var(--strawberry)); }
+
+    .winner {
+      min-height: 82px;
+      border-radius: 22px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 12px;
+      color: #64748b;
+      font-size: 19px;
+      font-weight: 850;
+      letter-spacing: -.02em;
+    }
+
+    .winner.apple-win { background: #fff1f2; color: #991b1b; border-color: #fecaca; }
+    .winner.strawberry-win { background: #fff1f5; color: #9f1239; border-color: #fbcfe8; }
+
+    footer {
+      position: absolute;
+      left: 42px;
+      right: 42px;
+      bottom: 28px;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      gap: 20px;
+      align-items: end;
+    }
+
+    .caption {
+      min-height: 60px;
+      border-radius: 22px;
+      background: transparent;
+      color: var(--ink);
+      padding: 15px 20px;
+      font-size: clamp(18px, 1.35vw, 24px);
+      line-height: 1.22;
+      box-shadow: none;
+    }
+
+    .caption strong { color: var(--ink); }
+
+    .note {
+      color: #64748b;
+      font-size: 13.5px;
+      line-height: 1.26;
+      background: rgba(255,255,255,.76);
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 12px 14px;
+    }
+
+    .shortcut {
+      font-weight: 900;
+      color: #334155;
+    }
+
+    @media (max-width: 1050px) {
+      .slide { aspect-ratio: auto; min-height: 900px; }
+      .content { grid-template-columns: 1fr; top: 160px; bottom: 150px; overflow: auto; }
+      .network { min-height: 520px; }
+      footer { grid-template-columns: 1fr; }
+      .note { display: none; }
+      .controls { max-width: 360px; }
+    }
+
+    @media print {
+      body { background: white; padding: 0; }
+      .slide { box-shadow: none; border-radius: 0; width: 100vw; min-height: 100vh; }
+      .controls, .note { display: none; }
+    }
+  
+    /* Embedded layout: keep the network readable at Canvas page widths. */
+    body { display: block; padding: 12px; min-height: 0; }
+    .slide { width: 100%; max-width: 1500px; margin: auto; aspect-ratio: auto; min-height: 0; padding: 24px; }
+    header { flex-wrap: wrap; }
+    h1 { font-size: clamp(28px, 4vw, 48px); }
+    .content { position: static; display: grid; grid-template-columns: 1fr; margin-top: 24px; overflow: visible; }
+    .input-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .input-panel h2 { grid-column: 1 / -1; }
+    .pixel-title { display: none; }
+    .fruit-box { margin: 0; }
+    .pixel-grid { height: 168px; max-width: 240px; width: 100%; justify-self: center; }
+    .network-panel { overflow-x: auto; }
+    .network { min-width: 720px; min-height: 540px; flex: none; }
+    .network-head { flex-wrap: wrap; gap: 8px; }
+    footer { position: static; display: block; margin-top: 20px; }
+    .note { display: block; margin-top: 12px; }
+    .controls { max-width: none; justify-content: flex-start; }
+    .node .label { font-size: 11px; }
+    @media (min-width: 1250px) {
+      .content { grid-template-columns: 230px minmax(720px, 1fr); }
+      .input-panel { display: flex; }
+      .output-panel { grid-column: 1 / -1; }
+      .decision-box { grid-template-columns: 1fr 1fr 1fr; align-items: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <section class="slide" aria-label="Animated slide showing neural network image classification">
+    <header>
+      <div>
+        <p class="eyebrow">Module 2 · Neural networks</p>
+        <h1>How does an image become a decision?</h1>
+      </div>
+      <div class="controls" aria-label="animation controls">
+        <button class="apple" id="appleBtn" type="button">Play apple <span class="shortcut">A</span></button>
+        <button class="strawberry" id="strawberryBtn" type="button">Play strawberry <span class="shortcut">S</span></button>
+        <button id="resetBtn" type="button">Reset <span class="shortcut">R</span></button>
+        <button class="fullscreen" id="fullscreenBtn" type="button">Fullscreen <span class="shortcut">F</span></button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="panel input-panel">
+        <h2>1. Input</h2>
+        <div class="fruit-box" id="fruitBox" aria-label="input fruit image">
+          <div id="fruitArt" aria-hidden="true"></div>
+        </div>
+        <div class="pixel-title"><span></span><span id="pixelReadout"></span></div>
+        <div class="pixel-grid" id="pixelGrid" aria-hidden="true"></div>
+      </section>
+
+      <section class="panel network-panel">
+        <div class="network-head">
+          <h2>2. Flow through layers</h2>
+          <div class="hint">larger glow = stronger contribution</div>
+        </div>
+        <div class="network" id="network">
+          <svg id="edgeSvg" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+      </section>
+
+      <section class="panel output-panel">
+        <h2>3. Classification</h2>
+        <div class="decision-box">
+          <div class="bar-row">
+            <div class="bar-label"><span>Apple</span><span id="applePct">50%</span></div>
+            <div class="bar-track"><div class="bar apple" id="appleBar"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>Strawberry</span><span id="strawPct">50%</span></div>
+            <div class="bar-track"><div class="bar strawberry" id="strawBar"></div></div>
+          </div>
+          <div class="winner" id="winner">waiting for an image…</div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="caption" id="caption"><strong>Start here:</strong> choose apple or strawberry. The network does not use a hand-written rule; it builds evidence from patterns in the data.</div>
+      <div class="note"><strong>Instructor note:</strong> this is a teaching cartoon. Real image models use many more nodes and layers, and individual units do not always map neatly onto human labels like “seeds” or “smooth surface.”</div>
+    </footer>
+  </section>
+
+  <script>
+    const network = document.getElementById('network');
+    const edgeSvg = document.getElementById('edgeSvg');
+    const pixelGrid = document.getElementById('pixelGrid');
+    const pixelReadout = document.getElementById('pixelReadout');
+    const fruitArt = document.getElementById('fruitArt');
+    const caption = document.getElementById('caption');
+    const appleBar = document.getElementById('appleBar');
+    const strawBar = document.getElementById('strawBar');
+    const applePct = document.getElementById('applePct');
+    const strawPct = document.getElementById('strawPct');
+    const winner = document.getElementById('winner');
+
+    const nodes = [
+      // input layer
+      { id: 'px1', label: 'pixel\nblock', x: 80, y: 80, layer: 'pixels' },
+      { id: 'px2', label: 'pixel\nblock', x: 80, y: 170, layer: 'pixels' },
+      { id: 'px3', label: 'pixel\nblock', x: 80, y: 260, layer: 'pixels' },
+      { id: 'px4', label: 'pixel\nblock', x: 80, y: 350, layer: 'pixels' },
+      { id: 'px5', label: 'pixel\nblock', x: 80, y: 440, layer: 'pixels' },
+
+      // early feature layer
+      { id: 'red', label: 'red\ncolor', x: 315, y: 62, layer: 'features' },
+      { id: 'round', label: 'round\nshape', x: 315, y: 142, layer: 'features' },
+      { id: 'smooth', label: 'smooth\nsurface', x: 315, y: 222, layer: 'features' },
+      { id: 'top', label: 'stem /\nleafy top', x: 315, y: 302, layer: 'features' },
+      { id: 'seeds', label: 'seed\ntexture', x: 315, y: 382, layer: 'features' },
+      { id: 'tapered', label: 'tapered\nshape', x: 315, y: 462, layer: 'features' },
+
+      // combined clues
+      { id: 'appleBody', label: 'round +\nsmooth', x: 620, y: 112, layer: 'clues' },
+      { id: 'redTop', label: 'red +\ntop', x: 620, y: 222, layer: 'clues' },
+      { id: 'seedSkin', label: 'seeds on\nsurface', x: 620, y: 332, layer: 'clues' },
+      { id: 'strawShape', label: 'tapered +\nleafy', x: 620, y: 442, layer: 'clues' },
+
+      // output layer
+      { id: 'outApple', label: 'APPLE', x: 890, y: 185, layer: 'outputs' },
+      { id: 'outStrawberry', label: 'STRAWBERRY', x: 890, y: 340, layer: 'outputs' }
+    ];
+
+    const layerLabels = [
+      { text: 'numbers', x: 80 },
+      { text: 'features', x: 315 },
+      { text: 'clues', x: 620 },
+      { text: 'answer', x: 890 }
+    ];
+
+    const inputIds = ['px1','px2','px3','px4','px5'];
+    const featureIds = ['red','round','smooth','top','seeds','tapered'];
+    const clueIds = ['appleBody','redTop','seedSkin','strawShape'];
+    const outputIds = ['outApple','outStrawberry'];
+
+    let timers = [];
+
+    function appleSvg() {
+      return `
+        <svg class="fruit-svg" viewBox="0 0 140 140" role="img" aria-label="apple">
+          <path d="M73 28 C72 16 80 9 91 9" fill="none" stroke="#6b3f16" stroke-width="8" stroke-linecap="round"/>
+          <path d="M91 18 C104 15 115 22 118 34 C103 36 94 31 91 18Z" fill="#22c55e"/>
+          <path d="M70 38 C86 24 121 33 121 74 C121 108 98 130 77 119 C72 117 68 117 63 119 C42 130 19 108 19 74 C19 33 54 24 70 38Z" fill="#dc2626"/>
+          <path d="M38 57 C45 43 58 39 70 43" fill="none" stroke="#fecaca" stroke-width="10" stroke-linecap="round" opacity=".65"/>
+          <path d="M70 38 C76 31 87 30 96 34" fill="none" stroke="#991b1b" stroke-width="5" opacity=".35"/>
+        </svg>`;
+    }
+
+    function strawberrySvg() {
+      const seeds = [
+        [51,55],[70,52],[88,58],[42,72],[61,76],[83,77],[100,77],
+        [51,94],[72,98],[93,96],[62,115],[83,116]
+      ].map(([x,y]) => `<ellipse cx="${x}" cy="${y}" rx="3" ry="5" fill="#fde68a" transform="rotate(18 ${x} ${y})"/>`).join('');
+      return `
+        <svg class="fruit-svg" viewBox="0 0 140 140" role="img" aria-label="strawberry">
+          <path d="M70 27 L80 11 L84 30 L105 20 L94 39 L118 40 L96 51" fill="#15803d"/>
+          <path d="M70 27 L60 11 L56 30 L35 20 L46 39 L22 40 L44 51" fill="#16a34a"/>
+          <path d="M70 33 C101 33 121 54 114 81 C107 109 85 127 70 134 C55 127 33 109 26 81 C19 54 39 33 70 33Z" fill="#be123c"/>
+          <path d="M42 56 C50 43 66 39 82 43" fill="none" stroke="#fda4af" stroke-width="9" stroke-linecap="round" opacity=".7"/>
+          ${seeds}
+        </svg>`;
+    }
+
+    function questionSvg() {
+      return `
+        <svg class="fruit-svg" viewBox="0 0 140 140" role="img" aria-label="question mark">
+          <circle cx="70" cy="70" r="54" fill="#e2e8f0"/>
+          <text x="70" y="87" text-anchor="middle" font-size="74" font-family="system-ui, sans-serif" font-weight="900" fill="#64748b">?</text>
+        </svg>`;
+    }
+
+    function createNetwork() {
+      layerLabels.forEach(({text, x}) => {
+        const label = document.createElement('div');
+        label.className = 'layer-name';
+        label.textContent = text;
+        label.style.left = `${x / 10}%`;
+        network.appendChild(label);
+      });
+
+      nodes.forEach(n => {
+        const el = document.createElement('div');
+        el.className = 'node dim';
+        el.id = `node-${n.id}`;
+        el.dataset.nodeId = n.id;
+        el.dataset.layer = n.layer;
+        el.style.left = `${n.x / 10}%`;
+        el.style.top = `${n.y / 5.2}%`;
+        el.innerHTML = `<div class="label">${n.label.replace(/\n/g, '<br>')}</div><div class="score">0%</div>`;
+        network.appendChild(el);
+      });
+
+      // many faint background connections, then selected connections will glow
+      connectMany(inputIds, featureIds);
+      connectMany(featureIds, clueIds);
+      connectMany(clueIds, outputIds);
+    }
+
+    function findNode(id) {
+      return nodes.find(n => n.id === id);
+    }
+
+    function connectMany(fromIds, toIds) {
+      fromIds.forEach(from => {
+        toIds.forEach(to => addEdge(from, to));
+      });
+    }
+
+    function addEdge(from, to) {
+      const a = findNode(from);
+      const b = findNode(to);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', a.x);
+      line.setAttribute('y1', a.y);
+      line.setAttribute('x2', b.x);
+      line.setAttribute('y2', b.y);
+      line.setAttribute('class', 'edge');
+      line.dataset.from = from;
+      line.dataset.to = to;
+      edgeSvg.appendChild(line);
+    }
+
+    function createPixels() {
+      pixelGrid.innerHTML = '';
+      for (let i = 0; i < 64; i++) {
+        const p = document.createElement('div');
+        p.className = 'pixel';
+        pixelGrid.appendChild(p);
+      }
+    }
+
+    const applePixels = [
+      'x','x','x','g','b','x','x','x',
+      'x','x','r','r','r','r','x','x',
+      'x','r','r','r','h','r','r','x',
+      'x','r','r','r','r','r','r','x',
+      'r','r','r','r','r','r','r','r',
+      'r','r','r','r','r','r','r','r',
+      'x','r','r','r','r','r','r','x',
+      'x','x','r','r','r','r','x','x'
+    ];
+
+    const strawberryPixels = [
+      'x','x','g','g','g','g','x','x',
+      'x','r','r','r','r','r','r','x',
+      'r','r','s','r','s','r','r','r',
+      'r','s','r','r','r','s','r','r',
+      'x','r','r','s','r','r','s','x',
+      'x','r','s','r','s','r','r','x',
+      'x','x','r','r','r','r','x','x',
+      'x','x','x','r','r','x','x','x'
+    ];
+
+    const colors = {
+      x: '#e5e7eb',
+      r: '#dc2626',
+      h: '#fecaca',
+      g: '#16a34a',
+      b: '#7c2d12',
+      s: '#fde68a'
+    };
+
+    function renderPixels(kind) {
+      const values = kind === 'apple' ? applePixels : strawberryPixels;
+      [...pixelGrid.children].forEach((p, i) => {
+        p.style.background = colors[values[i]] || '#e5e7eb';
+        p.classList.remove('on');
+        schedule(() => p.classList.add('on'), i * 9);
+      });
+      pixelReadout.textContent = '';
+    }
+
+    function resetPixels() {
+      [...pixelGrid.children].forEach(p => {
+        p.classList.remove('on');
+        p.style.background = '#e5e7eb';
+      });
+      pixelReadout.textContent = '';
+    }
+
+    function setNode(id, score, mode = 'active') {
+      const el = document.getElementById(`node-${id}`);
+      if (!el) return;
+      el.classList.remove('dim');
+      el.classList.add('active');
+      if (mode === 'hot' || score >= 0.68) el.classList.add('hot');
+      el.style.setProperty('--score', String(Math.max(0, Math.min(1, score))));
+      const scoreEl = el.querySelector('.score');
+      scoreEl.textContent = `${Math.round(score * 100)}%`;
+    }
+
+    function dimUnmentioned(idsToKeep) {
+      const keep = new Set(idsToKeep);
+      nodes.forEach(n => {
+        const el = document.getElementById(`node-${n.id}`);
+        if (!keep.has(n.id) && !el.classList.contains('active')) el.classList.add('dim');
+      });
+    }
+
+    function clearNodes() {
+      nodes.forEach(n => {
+        const el = document.getElementById(`node-${n.id}`);
+        el.className = 'node dim';
+        el.style.setProperty('--score', '0');
+        el.querySelector('.score').textContent = '0%';
+      });
+    }
+
+    function activateEdges(fromIds, toIds, hotPairs = []) {
+      const fromSet = new Set(fromIds);
+      const toSet = new Set(toIds);
+      const hot = new Set(hotPairs.map(pair => pair.join('→')));
+      [...edgeSvg.querySelectorAll('.edge')].forEach(line => {
+        if (fromSet.has(line.dataset.from) && toSet.has(line.dataset.to)) {
+          line.classList.add('active');
+          if (hot.has(`${line.dataset.from}→${line.dataset.to}`)) line.classList.add('hot');
+        }
+      });
+    }
+
+    function clearEdges() {
+      [...edgeSvg.querySelectorAll('.edge')].forEach(line => {
+        line.classList.remove('active', 'hot');
+      });
+    }
+
+    function setBars(apple, straw) {
+      appleBar.style.width = `${apple}%`;
+      strawBar.style.width = `${straw}%`;
+      applePct.textContent = `${apple}%`;
+      strawPct.textContent = `${straw}%`;
+      winner.classList.remove('apple-win', 'strawberry-win');
+      if (apple > straw) {
+        winner.classList.add('apple-win');
+        winner.innerHTML = 'Final answer:<br>🍎 Apple';
+      } else if (straw > apple) {
+        winner.classList.add('strawberry-win');
+        winner.innerHTML = 'Final answer:<br>🍓 Strawberry';
+      } else {
+        winner.textContent = 'waiting for an image…';
+      }
+    }
+
+    function clearTimers() {
+      timers.forEach(t => clearTimeout(t));
+      timers = [];
+    }
+
+    function schedule(fn, delay) {
+      const t = setTimeout(fn, delay);
+      timers.push(t);
+    }
+
+    function resetAll() {
+      clearTimers();
+      clearNodes();
+      clearEdges();
+      resetPixels();
+      fruitArt.innerHTML = questionSvg();
+      setBars(50, 50);
+      winner.classList.remove('apple-win', 'strawberry-win');
+      winner.textContent = 'waiting for an image…';
+      caption.innerHTML = '<strong>Start here:</strong> choose apple or strawberry. The network does not use a hand-written rule; it builds evidence from patterns in the data.';
+    }
+
+    function startInput(kind) {
+      clearNodes();
+      clearEdges();
+      setBars(50, 50);
+      winner.classList.remove('apple-win', 'strawberry-win');
+      winner.textContent = 'building evidence…';
+      fruitArt.innerHTML = kind === 'apple' ? appleSvg() : strawberrySvg();
+      const svg = fruitArt.querySelector('.fruit-svg');
+      svg.classList.add('pulse');
+      renderPixels(kind);
+      inputIds.forEach(id => setNode(id, .55, 'active'));
+      activateEdges(inputIds, featureIds);
+      caption.innerHTML = `<strong>Step 1:</strong> the ${kind} image is converted into numbers. Those numbers send signals into the first layer.`;
+    }
+
+    function playApple() {
+      clearTimers();
+      startInput('apple');
+
+      schedule(() => {
+        setNode('red', .78, 'hot');
+        setNode('round', .93, 'hot');
+        setNode('smooth', .88, 'hot');
+        setNode('top', .66, 'active');
+        setNode('seeds', .10, 'active');
+        setNode('tapered', .14, 'active');
+        activateEdges(inputIds, ['red','round','smooth','top'], [['px2','round'], ['px3','smooth'], ['px4','red']]);
+        caption.innerHTML = '<strong>Step 2:</strong> for this image, “round shape” and “smooth surface” light up strongly. “Seed texture” barely contributes.';
+      }, 950);
+
+      schedule(() => {
+        setNode('appleBody', .96, 'hot');
+        setNode('redTop', .53, 'active');
+        setNode('seedSkin', .08, 'active');
+        setNode('strawShape', .12, 'active');
+        activateEdges(['red','round','smooth','top'], ['appleBody','redTop'], [['round','appleBody'], ['smooth','appleBody'], ['red','appleBody']]);
+        caption.innerHTML = '<strong>Step 3:</strong> later layers combine clues. Red + round + smooth becomes strong evidence for apple.';
+      }, 2050);
+
+      schedule(() => {
+        setNode('outApple', .92, 'hot');
+        setNode('outStrawberry', .08, 'active');
+        activateEdges(['appleBody','redTop'], ['outApple'], [['appleBody','outApple']]);
+        setBars(92, 8);
+        caption.innerHTML = '<strong>Takeaway:</strong> “important” here means more active for this input, and more influential in the final score.';
+      }, 3150);
+    }
+
+    function playStrawberry() {
+      clearTimers();
+      startInput('strawberry');
+
+      schedule(() => {
+        setNode('red', .86, 'hot');
+        setNode('round', .18, 'active');
+        setNode('smooth', .20, 'active');
+        setNode('top', .82, 'hot');
+        setNode('seeds', .96, 'hot');
+        setNode('tapered', .78, 'hot');
+        activateEdges(inputIds, ['red','top','seeds','tapered'], [['px2','seeds'], ['px3','top'], ['px4','tapered']]);
+        caption.innerHTML = '<strong>Step 2:</strong> for this image, “seed texture,” “leafy top,” and “tapered shape” light up strongly.';
+      }, 950);
+
+      schedule(() => {
+        setNode('appleBody', .12, 'active');
+        setNode('redTop', .82, 'hot');
+        setNode('seedSkin', .97, 'hot');
+        setNode('strawShape', .90, 'hot');
+        activateEdges(['red','top','seeds','tapered'], ['redTop','seedSkin','strawShape'], [['seeds','seedSkin'], ['tapered','strawShape'], ['top','strawShape']]);
+        caption.innerHTML = '<strong>Step 3:</strong> later layers combine clues. Seeds on the surface + leafy tapered shape becomes strong evidence for strawberry.';
+      }, 2050);
+
+      schedule(() => {
+        setNode('outApple', .06, 'active');
+        setNode('outStrawberry', .94, 'hot');
+        activateEdges(['redTop','seedSkin','strawShape'], ['outStrawberry'], [['seedSkin','outStrawberry'], ['strawShape','outStrawberry']]);
+        setBars(6, 94);
+        caption.innerHTML = '<strong>Takeaway:</strong> same network, different input, different activity pattern, different final classification.';
+      }, 3150);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    document.getElementById('appleBtn').addEventListener('click', playApple);
+    document.getElementById('strawberryBtn').addEventListener('click', playStrawberry);
+    document.getElementById('resetBtn').addEventListener('click', resetAll);
+    document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
+
+    document.addEventListener('keydown', (event) => {
+      const key = event.key.toLowerCase();
+      if (key === 'a') playApple();
+      if (key === 's') playStrawberry();
+      if (key === 'r') resetAll();
+      if (key === 'f') toggleFullscreen();
+    });
+
+    createPixels();
+    createNetwork();
+    resetAll();
+  </script>
+</body>
+</html>
